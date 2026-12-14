@@ -1,0 +1,18 @@
+# /etc/readeros/layout.conf - where ReaderOS keeps its files (Kindle).
+#
+# On a Kindle /var/lib and /var/log are volatile (tmpfs), so the reading data
+# and the logs live on the persistent /var/local partition, and the books on
+# the USB-visible user storage /mnt/us.
+PLATFORM=kindle
+BASE_DIR=/opt/readeros
+DATA_DIR=/var/local/readeros
+LOG_DIR=/var/local/readeros/logs
+# /var/log/readeros is a link to LOG_DIR
+LOG_LINK=/var/log/readeros
+RUN_DIR=/var/run/readeros
+BOOKS_DIR=/mnt/us/documents/Books
+# Mount points that must be there before the directories above are used
+# (/var is a tmpfs; /var/local and /mnt/us are mounted later during boot).
+DATA_MOUNT=/var/local
+BOOKS_MOUNT=/mnt/us
+EXPORTS_DIR=/mnt/us/documents/Exports

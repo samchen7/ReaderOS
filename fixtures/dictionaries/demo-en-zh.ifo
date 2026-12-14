@@ -1,0 +1,8 @@
+StarDict's dict ifo file
+version=2.4.2
+bookname=示例英汉词典
+wordcount=23
+synwordcount=44
+idxfilesize=329
+description=Demo data written for ReaderOS tests
+sametypesequence=m

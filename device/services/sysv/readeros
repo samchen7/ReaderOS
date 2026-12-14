@@ -1,0 +1,19 @@
+#!/bin/sh
+### BEGIN INIT INFO
+# Provides:          readeros
+# Required-Start:    $local_fs
+# Required-Stop:     $local_fs
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: ReaderOS reader interface, hardware service and SSH access
+### END INIT INFO
+# The three ReaderOS services each run under their own supervisor
+# (readeros supervise app|hardware|ssh), which restarts them when they fail.
+BOOT=@BASE@/tools/readeros-boot.sh
+case "$1" in
+    start)   /bin/sh "$BOOT" start ;;
+    stop)    /bin/sh "$BOOT" stop ;;          # SSH stays up
+    restart) /bin/sh "$BOOT" stop; /bin/sh "$BOOT" start ;;
+    status)  /bin/sh @BASE@/tools/readeros status ;;
+    *) echo "usage: $0 start|stop|restart|status"; exit 2 ;;
+esac

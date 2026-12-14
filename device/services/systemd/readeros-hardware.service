@@ -1,0 +1,15 @@
+# ReaderOS hardware service: frontlight, battery, power, Wi-Fi, USB.
+[Unit]
+Description=ReaderOS hardware service
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=@BASE@/tools/readeros-boot.sh run hardware
+Restart=always
+RestartSec=2
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+(;GM[1]FF[4]CA[UTF-8]SZ[9]
+GN[Lesson game - 9x9]EV[Beginner class]DT[2026-11-02]
+PB[Student]BR[20k]PW[Teacher]WR[2d]
+RU[Chinese]KM[5.5]RE[W+2.5]
+C[A short teaching game on the small board.
+Black takes the centre and the left side, White the right side.]
+;B[ee]C[Black opens on the centre point.]
+;W[gc];B[cc];W[gg];B[cg]
+;W[eg]C[White steps into the gap at the bottom.]
+;B[dg];W[ef];B[df];W[fe];B[ed];W[fd];B[ec];W[fc];B[eb];W[fb]
+;B[eh]C[Black hanes underneath. This invites a cut.]
+;W[dh]TR[dh]LB[ch:A][di:B]C[White cuts, but the marked stone has only two liberties: A and B.]
+;B[ch]C[Atari! The cutting stone is down to one liberty.]
+;W[fh]C[White gives atari in return instead of saving the stone \[it could not escape anyway\].]
+;B[di]C[Black captures one stone.]
+;W[ea];B[da];W[fa]
+;B[dh]C[Black connects where the stone was captured. Everything is safe now.]
+;W[fi];B[ei]
+;W[]C[Nothing is left to play, so White passes.]
+;B[]C[Black passes too and the game is over.
+Black has 42 points, White 39 plus 5.5 komi: White wins by 2.5.])

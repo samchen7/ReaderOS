@@ -1,0 +1,10 @@
+# device.conf for a sandbox installation: the simulated hardware layer
+# (display, touch, keys, frontlight, battery, Wi-Fi, USB, sleep). Used by the
+# pre-deployment tests; never installed on a device.
+PLATFORM=sim
+SIM_WIDTH=1264
+SIM_HEIGHT=1680
+# SIM_WIFI_NETWORKS=<file>: simulated access points (default: the list shipped
+# with the release, config/sim-wifi-networks.json)
+USB_ADDRESS=192.168.15.244
+INIT_SYSTEM=none

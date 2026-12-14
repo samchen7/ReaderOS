@@ -1,0 +1,27 @@
+# Simulated device storage (created on first start). The rest of device/ is
+# source: VERSION, config, services, tools and the host-side deploy scripts.
+device/documents/
+device/var/
+
+# Copies taken from the real device: personal data, never in the repository
+device-backups/
+
+# Build output
+dist/
+
+node_modules/
+.DS_Store
+
+# Device build: downloaded toolchain and third-party sources, intermediate objects
+.toolchain/
+third_party/src/
+third_party/dist/
+build/
+out/
+
+# Local settings and keys
+.claude/settings.local.json
+.env
+.env.*
+*.pem
+*.key

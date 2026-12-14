@@ -1,0 +1,19 @@
+# ReaderOS root SSH access (Dropbear, supervised).
+# Independent of the other ReaderOS services on purpose: it must stay
+# reachable when the UI or the hardware service fail.
+[Unit]
+Description=ReaderOS SSH access
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=@BASE@/tools/readeros-boot.sh run ssh
+Restart=always
+RestartSec=2
+# Stopping or restarting this unit must not kill the sessions already open.
+KillMode=process
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

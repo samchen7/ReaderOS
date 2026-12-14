@@ -1,0 +1,10 @@
+# /etc/readeros/layout.conf - where ReaderOS keeps its files (generic ARM Linux).
+# Written once by the installer; system, application, books and notes live in
+# separate places so that an update replaces only the application.
+PLATFORM=generic
+BASE_DIR=/opt/readeros
+DATA_DIR=/var/lib/readeros
+LOG_DIR=/var/log/readeros
+RUN_DIR=/var/run/readeros
+BOOKS_DIR=/mnt/user/Documents/Books
+EXPORTS_DIR=/mnt/user/Documents/Exports

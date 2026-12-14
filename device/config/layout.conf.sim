@@ -1,0 +1,9 @@
+# layout.conf for a sandbox installation (READEROS_ROOT=<directory>): every
+# path below is relative to that directory. Used by the pre-deployment tests.
+PLATFORM=sim
+BASE_DIR=/opt/readeros
+DATA_DIR=/var/lib/readeros
+LOG_DIR=/var/log/readeros
+RUN_DIR=/var/run/readeros
+BOOKS_DIR=/mnt/user/Documents/Books
+EXPORTS_DIR=/mnt/user/Documents/Exports

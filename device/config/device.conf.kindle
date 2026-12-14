@@ -1,0 +1,89 @@
+# /etc/readeros/device.conf - hardware adaptation for Kindle e-readers
+# (touch models with an i.MX EPDC: Paperwhite, Voyage, Oasis ...).
+#
+# IMPORTANT: these values follow what is publicly documented for Kindle
+# firmware 5.x. They were NOT verified on a physical device by the ReaderOS
+# build. Run verify-device.sh after the first deployment and adjust the keys
+# it reports. Created once, never overwritten by an update.
+
+# ---- boot --------------------------------------------------------------
+# gate   hold the stock interface (lab126_gui) back while ReaderOS owns the
+#        screen. It is let through when ReaderOS is disabled ("readeros
+#        recovery disable"), stopped, or did not come up.
+# none   never hold the stock interface back (it will draw over ReaderOS;
+#        only useful for experiments)
+BOOT_TAKEOVER=gate
+# Seconds the gate waits for the ReaderOS UI before it gives the screen to
+# the stock interface.
+GATE_TIMEOUT_SEC=90
+# After "readeros recovery enable --probation" the next boot into ReaderOS has
+# to be confirmed on its screen within this many seconds; otherwise ReaderOS
+# disables itself and the stock interface starts.
+GATE_PROBATION_SEC=300
+# Run when ReaderOS takes the screen at boot / when the stock interface is
+# let through again. Default: pause and continue the X window manager and the
+# program that shows the boot progress screen, and tell the stock power daemon
+# not to suspend on its own idle timeout (see README-RECOVERY.md). Set both
+# or neither.
+#GATE_HOLD_CMD=killall -STOP awesome
+#GATE_RELEASE_CMD=killall -CONT awesome
+
+# ---- display -----------------------------------------------------------
+FB_DEVICE=/dev/fb0
+DISPLAY_ROTATION=auto
+# auto probes kindle-zelda, kindle-rex and kindle-pw2 in turn; set one of
+# them when the probe picks the wrong layout
+EPDC_VARIANT=auto
+# Waveform ids, only to try another one on a panel that shows artefacts
+# (defaults on the Oasis 2: full 2 = GC16, page turns 4 = REAGL,
+# interface 3 = GL16, typing and handwriting 1 = DU)
+#EPDC_WF_FULL=2
+#EPDC_WF_PARTIAL=4
+#EPDC_WF_UI=3
+#EPDC_WF_FAST=1
+
+# ---- touch and keys ----------------------------------------------------
+# Keep the stock daemons from seeing ReaderOS input
+INPUT_GRAB=1
+
+# ---- frontlight, battery, power ----------------------------------------
+# Empty = auto (/sys/class/backlight/*, /sys/class/power_supply/*)
+#FRONTLIGHT_PATH=/sys/class/backlight/max77696-bl
+FRONTLIGHT_LEVELS=24
+#BATTERY_PATH=
+#POWER_SUSPEND_CMD=
+
+# ---- Wi-Fi -------------------------------------------------------------
+WIFI_IFACE=wlan0
+WPA_CTRL_DIR=/var/run/wpa_supplicant
+WIFI_ENABLE_CMD=lipc-set-prop com.lab126.cmd wirelessEnable 1
+WIFI_DISABLE_CMD=lipc-set-prop com.lab126.cmd wirelessEnable 0
+WIFI_DHCP_CMD=udhcpc -i wlan0 -n -q -t 5
+# The radio after a boot: off | on | keep. Off: the device is reached over
+# the USB cable; rescue mode turns Wi-Fi on when something is wrong.
+WIFI_AT_BOOT=off
+
+# ---- USB ---------------------------------------------------------------
+# volumd switches the USB port between mass storage and the network gadget.
+# A Kindle that is plugged into a computer exports its storage by itself and
+# unmounts it for that. Switching to the network does not mount it again, so
+# the last step does (the stock way, with a file system check).
+USB_NETWORK_CMD=lipc-set-prop -i com.lab126.volumd useUsbForNetwork 1 && ifconfig usb0 192.168.15.244 netmask 255.255.255.0 up && sleep 2 && (grep -q /mnt/base-us /proc/mounts || /usr/sbin/mntus --fsck mount)
+USB_STORAGE_CMD=lipc-set-prop -i com.lab126.volumd useUsbForNetwork 0
+USB_IFACE=usb0
+USB_ADDRESS=192.168.15.244
+USB_NETMASK=255.255.255.0
+# USB mode at boot: network keeps SSH reachable over the cable. Copy books
+# with scp, or switch to "USB storage" in the ReaderOS settings.
+USB_DEFAULT_MODE=network
+# The stock firewall (/etc/sysconfig/iptables, loaded by the "network" job)
+# drops incoming connections. SSH is let in on the USB network only: this
+# command is run for every SSH port each time the SSH listener starts (%p is
+# the port). It also removes the rule of earlier releases that let SSH in on
+# every interface.
+SSH_FIREWALL_CMD=iptables -D INPUT -p tcp --dport %p -j ACCEPT 2>/dev/null; iptables -D OUTPUT -p tcp --sport %p -j ACCEPT 2>/dev/null; iptables -D INPUT -i usb0 -p tcp --dport %p -j ACCEPT 2>/dev/null; iptables -I INPUT -i usb0 -p tcp --dport %p -j ACCEPT
+# Rescue mode ("readeros rescue on", the recovery screen, or by itself when
+# ReaderOS cannot start): SSH is let in over Wi-Fi as well, until the next
+# boot or "readeros rescue off".
+SSH_RESCUE_OPEN_CMD=iptables -D INPUT -i wlan0 -p tcp --dport %p -j ACCEPT 2>/dev/null; iptables -I INPUT -i wlan0 -p tcp --dport %p -j ACCEPT
+SSH_RESCUE_CLOSE_CMD=iptables -D INPUT -i wlan0 -p tcp --dport %p -j ACCEPT 2>/dev/null; true

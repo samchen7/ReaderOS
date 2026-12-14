@@ -1,0 +1,20 @@
+# ReaderOS user interface (library, reader, notes, settings).
+# The supervisor restarts the UI when it crashes, rolls back a release that
+# keeps failing and falls back to the recovery screen. A failure of this unit
+# never affects readeros-ssh.service.
+[Unit]
+Description=ReaderOS reader interface
+After=local-fs.target readeros-hardware.service
+Wants=readeros-hardware.service readeros-ssh.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=@BASE@/tools/readeros-boot.sh run app
+Restart=always
+RestartSec=2
+TimeoutStartSec=120
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

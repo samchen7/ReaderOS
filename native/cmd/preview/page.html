@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReaderOS preview</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; gap: 28px; align-items: flex-start; justify-content: center;
+    padding: 20px; background: #d9d7d2; color: #1c1c1c;
+    font: 14px/1.45 -apple-system, "Helvetica Neue", "PingFang SC", sans-serif;
+  }
+  #device {
+    flex: none; padding: 26px; background: #2a2a2a; border-radius: 22px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
+  }
+  #screen {
+    display: block; background: #f4f3ef; cursor: pointer;
+    touch-action: none; user-select: none; -webkit-user-drag: none;
+  }
+  #side { width: 250px; flex: none; }
+  h1 { margin: 0 0 4px; font-size: 16px; }
+  p { margin: 0 0 14px; color: #555; }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  button {
+    font: inherit; padding: 9px 6px; background: #fff; color: inherit;
+    border: 1px solid #9a9a9a; border-radius: 6px; cursor: pointer;
+  }
+  button:active { background: #e6e6e6; }
+  button.wide { grid-column: 1 / 3; }
+  kbd { font: 12px ui-monospace, Menlo, monospace; color: #666; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 16px; }
+  dt { color: #666; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  #link { font-weight: 600; }
+  #link.off { color: #a22; }
+</style>
+</head>
+<body>
+<div id="device"><img id="screen" alt="device screen" draggable="false"></div>
+<div id="side">
+  <h1>ReaderOS preview</h1>
+  <p>Same interface code as the device, on simulated hardware. A click is a touch.</p>
+  <div class="keys">
+    <button data-key="prev">Previous page <kbd>&larr;</kbd></button>
+    <button data-key="next">Next page <kbd>&rarr;</kbd></button>
+    <button data-key="power" class="wide">Power key <kbd>P</kbd></button>
+  </div>
+  <dl>
+    <dt>Program</dt><dd id="link">connecting</dd>
+    <dt>View</dt><dd id="view">-</dd>
+    <dt>Screen</dt><dd id="size">-</dd>
+    <dt>Position</dt><dd id="pos">-</dd>
+    <dt>Pointer</dt><dd id="pointer">-</dd>
+    <dt>Refreshes</dt><dd id="refresh">-</dd>
+  </dl>
+  <p>Hold a page key as on the device: keep the arrow key or the button pressed.</p>
+</div>
+<script>
+"use strict";
+const panel = document.getElementById("screen");
+const $ = id => document.getElementById(id);
+let run = 0, seq = -1, size = { w: 1264, h: 1680 };
+
+// ---- sizing: the whole screen fits the window, never enlarged ---------------------------
+function fit() {
+  const availH = window.innerHeight - 40 - 52;
+  const availW = window.innerWidth - 40 - 52 - 28 - 250;
+  const scale = Math.min(1, availH / size.h, availW / size.w);
+  panel.style.width = Math.max(120, Math.round(size.w * scale)) + "px";
+  panel.style.height = Math.max(160, Math.round(size.h * scale)) + "px";
+}
+window.addEventListener("resize", fit);
+
+// ---- requests are sent one after the other, in the order of the events ---------------
+let queue = Promise.resolve();
+function post(path) {
+  queue = queue.then(() => fetch(path, { method: "POST" })).catch(() => {});
+}
+
+// ---- touch ---------------------------------------------------------------------------
+function at(ev) {
+  const r = panel.getBoundingClientRect();
+  return {
+    x: Math.round((ev.clientX - r.left) * size.w / r.width),
+    y: Math.round((ev.clientY - r.top) * size.h / r.height),
+  };
+}
+let down = false, pendingMove = null;
+panel.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0) return;
+  ev.preventDefault();
+  panel.setPointerCapture(ev.pointerId);
+  down = true;
+  const p = at(ev);
+  post(`/touch?kind=down&x=${p.x}&y=${p.y}`);
+});
+panel.addEventListener("pointermove", ev => {
+  const p = at(ev);
+  $("pointer").textContent = `${p.x}, ${p.y}`;
+  if (!down) return;
+  if (pendingMove === null) {
+    requestAnimationFrame(() => {
+      const m = pendingMove; pendingMove = null;
+      if (down && m) post(`/touch?kind=move&x=${m.x}&y=${m.y}`);
+    });
+  }
+  pendingMove = p;
+});
+function release(ev) {
+  if (!down) return;
+  down = false; pendingMove = null;
+  const p = at(ev);
+  post(`/touch?kind=up&x=${p.x}&y=${p.y}`);
+}
+panel.addEventListener("pointerup", release);
+panel.addEventListener("pointercancel", release);
+
+// ---- keys ----------------------------------------------------------------------------
+const keymap = {
+  ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next",
+  ArrowLeft: "prev", ArrowUp: "prev", PageUp: "prev",
+  p: "power", P: "power",
+};
+const held = new Set();
+window.addEventListener("keydown", ev => {
+  const k = keymap[ev.key];
+  if (!k || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  ev.preventDefault();
+  if (held.has(k)) return; // auto-repeat
+  held.add(k);
+  post(`/key?key=${k}&kind=down`);
+});
+window.addEventListener("keyup", ev => {
+  const k = keymap[ev.key];
+  if (!k || !held.has(k)) return;
+  held.delete(k);
+  post(`/key?key=${k}&kind=up`);
+});
+for (const b of document.querySelectorAll("button[data-key]")) {
+  const k = b.dataset.key;
+  b.addEventListener("pointerdown", ev => { b.setPointerCapture(ev.pointerId); post(`/key?key=${k}&kind=down`); });
+  b.addEventListener("pointerup", () => post(`/key?key=${k}&kind=up`));
+  b.addEventListener("keydown", ev => ev.preventDefault()); // keys go to the device, not to the button
+}
+
+// ---- the screen follows the panel ------------------------------------------------------
+function show(st) {
+  if (run !== 0 && st.run !== run) { location.reload(); return; } // rebuilt: this page may be new too
+  run = st.run; seq = st.seq;
+  if (st.width !== size.w || st.height !== size.h) { size = { w: st.width, h: st.height }; fit(); }
+  $("link").textContent = "running"; $("link").className = "";
+  $("size").textContent = `${st.width} x ${st.height}`;
+  $("refresh").textContent = `${st.full} full, ${st.page} page, ${st.ui} interface, ${st.fast} fast`;
+  if (st.hasState) {
+    const s = st.state;
+    let view = s.View || "-";
+    if (s.Asleep) view = "asleep";
+    else if (s.PoweringOff) view = "power-off picture";
+    else if (s.Locked) view = "lock screen";
+    else if (s.Overlay) view += " + " + s.Overlay;
+    $("view").textContent = view;
+    $("pos").textContent = s.View === "reader" ? `page ${s.Page}` + (s.Segments > 1 ? `, part ${s.Segment + 1}/${s.Segments}` : "") : "-";
+  }
+}
+function load(url) {
+  return new Promise(resolve => {
+    const next = new Image();
+    next.onload = () => { panel.src = next.src; resolve(); };
+    next.onerror = () => resolve();
+    next.src = url;
+  });
+}
+async function follow() {
+  for (;;) {
+    try {
+      const res = await fetch(`/wait?seq=${seq}&run=${run}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      const st = await res.json();
+      const changed = st.seq !== seq || st.run !== run;
+      show(st);
+      if (changed) await load(`/frame.png?run=${st.run}&seq=${st.seq}`);
+    } catch (e) {
+      // the program is being rebuilt after a source change, or was stopped
+      $("link").textContent = "not running (rebuilding?)"; $("link").className = "off";
+      seq = -1;
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
+}
+fit();
+follow();
+</script>
+</body>
+</html>

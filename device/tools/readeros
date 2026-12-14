@@ -1,0 +1,172 @@
+#!/bin/sh
+# readeros - manage ReaderOS on this device.
+#
+#   readeros status [--json]          state of the three services, SSH address, paths
+#   readeros restart [SERVICE]        restart the UI and the hardware service
+#                                     (SERVICE: app | hardware | ssh | all)
+#   readeros start | stop [SERVICE]   start / stop (stop never touches SSH unless
+#                                     "ssh" is named explicitly)
+#   readeros logs [SERVICE] [-n N] [-f]   show (or follow) the logs
+#   readeros rollback [--yes] [--to VERSION]   return to the previous release
+#   readeros recovery [enter|exit|status|...]  recovery mode (see readeros-recovery.sh)
+#   readeros health                   quick self test of the installation
+#   readeros selftest [--services] [--ui-walk] [--wifi-scan]
+#   readeros releases                 installed releases
+#   readeros ssh-info                 how to reach this device over SSH
+#   readeros version
+#
+# This is a shell script on purpose: it keeps working when the ReaderOS
+# binary of the active release does not. Every other sub-command (ctl, paths,
+# ssh-setup ...) is passed on to that binary.
+
+set -u
+SELF=$0
+if [ -L "$SELF" ]; then
+    self_target=$(readlink "$SELF")
+    case $self_target in /*) SELF=$self_target ;; *) SELF="$(dirname "$SELF")/$self_target" ;; esac
+fi
+HERE=$(cd "$(dirname "$SELF")" && pwd)
+. "$HERE/readeros-lib.sh"
+load_layout
+
+cmd=${1:-status}
+[ $# -gt 0 ] && shift
+
+need_bin() { BIN=$(ros_bin) || die "no ReaderOS binary found under $BASE_DIR (run readeros-recovery.sh status)"; }
+
+services_of() { # expand a service argument
+    case ${1:-default} in
+        default) printf 'hardware app\n' ;;
+        all) printf 'ssh hardware app\n' ;;
+        app|ui|readeros) printf 'app\n' ;;
+        hardware|hw|readeros-hardware) printf 'hardware\n' ;;
+        ssh|readeros-ssh) printf 'ssh\n' ;;
+        *) die "unknown service '$1' (app, hardware, ssh, all)" ;;
+    esac
+}
+
+case $cmd in
+    status)
+        need_bin
+        "$BIN" status "$@"
+        rc=$?
+        if [ -f "$ETC_DIR/disabled" ]; then say "NOTE: ReaderOS is disabled at boot ($ETC_DIR/disabled); 'readeros recovery enable' turns it back on."; fi
+        if [ -f "$RUN_DIR/force-recovery" ]; then say "NOTE: recovery mode was requested; 'readeros recovery exit' returns to the reader."; fi
+        exit $rc
+        ;;
+    restart)
+        for s in $(services_of "${1:-default}"); do
+            svc_restart "$s"
+            say "$(unit_of "$s").service: restart requested"
+        done
+        if wait_status 60; then say "ReaderOS is running."; exit 0; fi
+        need_bin
+        "$BIN" status
+        exit 1
+        ;;
+    start)
+        if [ -f "$ETC_DIR/disabled" ] || [ -f "$(dirname "$(dirname "$BOOKS_DIR")")/READEROS_DISABLE" ]; then
+            warn "ReaderOS is disabled at boot; starting it for this session only"
+            # The boot script keeps a disabled service asleep. The flag lives
+            # in the run directory, so the next boot is disabled again.
+            mkdir -p "$RUN_DIR" 2>/dev/null || true
+            : >"$RUN_DIR/session-start"
+            for s in $(services_of "${1:-all}"); do
+                [ "$s" = ssh ] || [ -n "$(svc_pid "$s")" ] || svc_stop "$s"   # ends an idling job
+            done
+        fi
+        for s in $(services_of "${1:-all}"); do
+            svc_start "$s"
+            say "$(unit_of "$s").service: started"
+        done
+        ;;
+    stop)
+        # SSH stays up unless it is named explicitly: a stopped UI must never
+        # cost the remote access.
+        rm -f "$RUN_DIR/session-start" 2>/dev/null || true
+        for s in $(services_of "${1:-default}"); do
+            if [ "$s" = ssh ] && [ "${1:-}" != ssh ]; then continue; fi
+            svc_stop "$s"
+            say "$(unit_of "$s").service: stopped"
+        done
+        ;;
+    logs)
+        which="" lines=60 follow=0
+        while [ $# -gt 0 ]; do
+            case $1 in
+                -n) lines=$2; shift 2 ;;
+                -f) follow=1; shift ;;
+                *) which=$1; shift ;;
+            esac
+        done
+        case $which in
+            "") files="supervisor-app app app.out supervisor-hardware hardware supervisor-ssh ssh.out boot install" ;;
+            app|ui) files="supervisor-app app app.out recovery" ;;
+            hardware|hw) files="supervisor-hardware hardware hardware.out" ;;
+            ssh) files="supervisor-ssh ssh.out" ;;
+            install|boot|recovery) files=$which ;;
+            *) die "unknown log '$which' (app, hardware, ssh, install, boot, recovery)" ;;
+        esac
+        say "Logs are in $LOG_DIR"
+        list=""
+        for f in $files; do
+            [ -f "$LOG_DIR/$f.log" ] && list="$list $LOG_DIR/$f.log"
+        done
+        [ -n "$list" ] || { say "(no log files yet)"; exit 0; }
+        if [ "$follow" = 1 ]; then
+            # shellcheck disable=SC2086
+            exec tail -n "$lines" -f $list
+        fi
+        for f in $list; do
+            say "---- $f"
+            tail -n "$lines" "$f"
+        done
+        ;;
+    rollback)
+        exec sh "$HERE/readeros-rollback.sh" "$@"
+        ;;
+    recovery)
+        exec sh "$HERE/readeros-recovery.sh" "$@"
+        ;;
+    update)
+        exec sh "$HERE/readeros-update.sh" "$@"
+        ;;
+    health)
+        need_bin
+        exec "$BIN" selftest --services "$@"
+        ;;
+    releases)
+        cur=$(link_target "$CURRENT")
+        prev=$(link_target "$PREVIOUS")
+        for d in "$RELEASES_DIR"/*; do
+            [ -d "$d" ] || continue
+            n=${d##*/}
+            mark=""
+            [ "$n" = "$cur" ] && mark=" (current)"
+            [ "$n" = "$prev" ] && mark=" (previous: 'readeros rollback' returns to it)"
+            say "$n$mark"
+        done
+        ;;
+    ssh-info)
+        need_bin
+        "$BIN" status | sed -n '/^SSH:/p;/^Addresses:/p'
+        keydir=$("$BIN" paths | sed -n 's/^SSH_KEY_DIR=//p')
+        say "Authorized keys: $ETC_DIR/ssh/authorized_keys ($(grep -c -E '^(ssh-|ecdsa-|sk-)' "$ETC_DIR/ssh/authorized_keys" 2>/dev/null || echo 0) key(s))"
+        if [ -f "$keydir/dropbear_ed25519_host_key" ]; then
+            "$BASE_DIR/recovery/dropbearmulti" dropbearkey -y -f "$keydir/dropbear_ed25519_host_key" 2>/dev/null | sed -n 's/^Fingerprint: /Host key fingerprint: /p'
+        fi
+        say "Password login: $( [ "$(conf_get SSH_PASSWORD_AUTH 0)" = 1 ] && echo enabled || echo "disabled (public keys only)" )"
+        ;;
+    version|--version|-V)
+        need_bin
+        "$BIN" version
+        say "active release: $(link_target "$CURRENT")   previous: $(link_target "$PREVIOUS")"
+        ;;
+    help|-h|--help)
+        sed -n '2,20p' "$SELF" | sed 's/^# \{0,1\}//'
+        ;;
+    *)
+        need_bin
+        exec "$BIN" "$cmd" "$@"
+        ;;
+esac

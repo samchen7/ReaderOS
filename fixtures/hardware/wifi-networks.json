@@ -1,0 +1,31 @@
+[
+  {
+    "ssid": "ReaderLab-5G",
+    "signal": 86,
+    "secured": true,
+    "password": "paperwhite"
+  },
+  {
+    "ssid": "Study Room",
+    "signal": 71,
+    "secured": true,
+    "password": "quiet-pages-42"
+  },
+  {
+    "ssid": "Library Guest",
+    "signal": 58,
+    "secured": false
+  },
+  {
+    "ssid": "钢琴教室",
+    "signal": 44,
+    "secured": true,
+    "password": "andante88"
+  },
+  {
+    "ssid": "Neighbour_2.4G",
+    "signal": 23,
+    "secured": true,
+    "password": "do-not-use-000"
+  }
+]

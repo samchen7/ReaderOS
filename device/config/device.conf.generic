@@ -1,0 +1,61 @@
+# /etc/readeros/device.conf - hardware adaptation (generic ARM Linux e-ink device).
+#
+# Every value here has an auto-detected default; set a key only when the
+# detection picks the wrong thing. "readeros selftest --services" shows what
+# was detected. Created once, never overwritten by an update.
+
+# ---- display -----------------------------------------------------------
+#FB_DEVICE=/dev/fb0
+# auto | 0 | 90 | 180 | 270: mounting of the panel relative to portrait
+#DISPLAY_ROTATION=auto
+# E-ink controller ioctl layout: auto | nxp | nxp-legacy | kindle-zelda |
+# kindle-rex | kindle-pw2 | none (plain framebuffer, no e-ink refresh calls)
+#EPDC_VARIANT=auto
+# Waveform modes for full / partial / fast (page turn, pen) refreshes; -1 = default
+#EPDC_WF_FULL=-1
+#EPDC_WF_PARTIAL=-1
+#EPDC_WF_UI=-1
+#EPDC_WF_FAST=-1
+#FB_INVERT=0
+
+# ---- touch and keys ----------------------------------------------------
+# Space separated list; empty = every /dev/input/event* with touch or keys
+#INPUT_DEVICES=
+#INPUT_GRAB=0
+#TOUCH_SWAP_XY=0
+#TOUCH_MIRROR_X=0
+#TOUCH_MIRROR_Y=0
+
+# ---- frontlight, battery, power ----------------------------------------
+# Empty = first /sys/class/backlight/* and /sys/class/power_supply/* found
+#FRONTLIGHT_PATH=
+#FRONTLIGHT_LEVELS=24
+#BATTERY_PATH=
+# Empty = write "mem" to /sys/power/state
+#POWER_SUSPEND_CMD=
+#POWER_REBOOT_CMD=reboot
+#POWER_SHUTDOWN_CMD=poweroff
+
+# ---- Wi-Fi (wpa_supplicant control socket) -----------------------------
+#WIFI_IFACE=wlan0
+#WPA_CTRL_DIR=/var/run/wpa_supplicant
+# Commands run before scanning / after disconnecting / to get an address
+#WIFI_ENABLE_CMD=
+#WIFI_DISABLE_CMD=
+#WIFI_DHCP_CMD=udhcpc -i wlan0 -n -q -t 5
+
+# ---- USB ---------------------------------------------------------------
+# Commands that switch the USB gadget; ReaderOS only runs what is set here.
+#USB_NETWORK_CMD=modprobe g_ether && ifconfig usb0 192.168.15.244 netmask 255.255.255.0 up
+#USB_STORAGE_CMD=
+#USB_NONE_CMD=
+USB_IFACE=usb0
+# Fixed address of the device on the USB network link (the computer side
+# uses 192.168.15.201).
+USB_ADDRESS=192.168.15.244
+USB_NETMASK=255.255.255.0
+# Run once before the SSH server starts, e.g. to bring the USB network up.
+#SSH_NETWORK_UP_CMD=
+# Run for every SSH port each time the SSH listener starts (%p = port), e.g.
+# to open a firewall. A failure never keeps the SSH server from starting.
+#SSH_FIREWALL_CMD=iptables -I INPUT -p tcp --dport %p -j ACCEPT

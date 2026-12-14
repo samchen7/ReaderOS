@@ -1,0 +1,8 @@
+{
+  "format": "readeros-locked-folder",
+  "version": 1,
+  "kdf": "pbkdf2-sha256",
+  "iter": 250000,
+  "salt": "fd29185c455c80c68067fedd386dfcd6",
+  "wrap": "41a4a3c06af0bfb770206b09ee378c185b7f66f9c795744fdcb30ac89b312560a609dd7b01be0ff55eb4dfaf6b340340b227721238a175fdaf668f60"
+}
